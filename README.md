@@ -39,7 +39,7 @@ Para que la limpieza tuviera sentido dejé datos sin cargar a propósito, como p
 Los datos originales quedan como están. En `analisis.sql` armo una vista, `pedidos_limpios`, con los valores corregidos, y todo el análisis lee de ahí. Lo que hice con cada nulo:
 
 - Fecha de compra: la reemplazo con `COALESCE` por la fecha de `fecha_carga`. El sistema registra cada pedido el mismo día de la compra o al siguiente, así que como mucho corro una venta un día.
-- Precio cobrado: no usé directo el precio de lista porque es el de diciembre y durante el año los precios subieron todos los meses; eso inflaba las ventas de los primeros meses. Primero tomo el precio promedio que se cobró por ese producto en el mismo mes (con `AVG() OVER`) y solo si no hay otro dato ese mes uso el de lista. De los 17 precios faltantes, 12 salieron del promedio del mes y 5 del precio de lista.
+- Precio cobrado: no usé directo el precio de lista porque es el de diciembre y durante el año los precios subieron todos los meses, y eso inflaba las ventas de los primeros meses. Primero tomo el precio promedio que se cobró por ese producto en el mismo mes (con `AVG() OVER`) y solo si no hay otro dato ese mes uso el de lista. De los 17 precios faltantes, 12 salieron del promedio del mes y 5 del precio de lista.
 - Descuento: si está en NULL es que no se usó cupón, así que va 0.
 - Categoría y provincia: "Sin categoría" y "Sin dato", para que no se pierdan al agrupar.
 
@@ -114,13 +114,13 @@ psql -U postgres -f estructura.sql
 psql -U postgres -d capstone_project -f analisis.sql
 ```
 
-`estructura.sql` crea la base y se conecta solo. Si la base ya existe, la primera línea da un error que se puede ignorar: el resto borra las tablas y las vuelve a crear.
+`estructura.sql` crea la base y se conecta solo. Si la base ya existe, el `CREATE DATABASE` da un error que se puede ignorar, porque el resto del script borra las tablas y las vuelve a crear.
 
 **Desde pgAdmin o DBeaver:**
 
 1. Ejecutar solo la línea `CREATE DATABASE capstone_project;`.
-2. Abrir una consulta conectada a `capstone_project` y ejecutar el resto de `estructura.sql` (la línea `\c` es solo para psql, se puede borrar).
-3. Ejecutar `analisis.sql`. Conviene correr las consultas de a una para ver cada resultado; pgAdmin muestra solo el de la última si se ejecuta todo junto.
+2. Abrir una consulta conectada a `capstone_project` y ejecutar el resto de `estructura.sql`, desde los `DROP` hasta el final (la línea `\c` es solo para psql, se puede borrar).
+3. Ejecutar `analisis.sql`. Conviene correr las consultas de a una para ver cada resultado. Si se ejecuta todo junto, pgAdmin muestra solo el de la última.
 
 ## Archivos
 
