@@ -3,9 +3,8 @@
 -- Limpieza y análisis de las ventas 2025 de la tienda.
 -- Correr después de estructura.sql, conectado a capstone_project.
 --
--- Pregunta de negocio: ¿quiénes y qué sostienen la facturación de la
--- tienda, y en qué meses se concentra? La idea es saber a qué clientes
--- cuidar, qué productos revisar en el catálogo y cuándo reforzar stock.
+-- Objetivo: ver qué clientes y qué productos explican la facturación
+-- de la tienda y cómo se reparten las ventas a lo largo del año.
 -- =====================================================================
 
 
@@ -31,6 +30,7 @@ SELECT
 SELECT table_name, column_name, data_type
 FROM information_schema.columns
 WHERE table_schema = 'public'
+  AND table_name IN ('clientes', 'pedidos', 'productos')
   AND column_name IN ('fecha_pedido', 'fecha_carga', 'fecha_alta',
                       'precio_unitario', 'precio_lista', 'descuento', 'cantidad')
 ORDER BY table_name, column_name;
@@ -162,10 +162,9 @@ LIMIT 3;
 
 
 -- 3.4 Ranking de pedidos por categoría con RANK().
--- Me quedo con los 3 pedidos más grandes de cada categoría para ver qué
--- tipo de compra mueve la aguja en cada una (un producto caro o varias
--- unidades de uno barato). Uso RANK y no ROW_NUMBER para no dejar afuera
--- pedidos empatados.
+-- Me quedo con los 3 pedidos más grandes de cada categoría para ver si
+-- son de productos caros o de varias unidades de algo barato.
+-- Uso RANK y no ROW_NUMBER para no dejar afuera pedidos empatados.
 WITH ranking AS (
     SELECT
         pl.categoria,

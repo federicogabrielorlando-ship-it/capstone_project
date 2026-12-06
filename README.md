@@ -4,15 +4,15 @@ Proyecto final del curso de SQL de Coderhouse. Es un análisis exploratorio en P
 
 ## El problema de negocio
 
-La tienda quiere saber quiénes y qué sostienen su facturación, y en qué meses se concentra. Con eso puede decidir a qué clientes cuidar, qué productos revisar en el catálogo y cuándo reforzar stock y promociones.
+La tienda quiere entender de dónde viene lo que factura. Con los datos de 2025 me propuse ver qué clientes compran más, qué productos casi no se venden y cómo cambian las ventas mes a mes, para tener números concretos a la hora de decidir promociones y stock.
 
-Las preguntas que respondo:
+Las preguntas que respondo son:
 
-1. ¿Quiénes son los 5 clientes que más gastaron y cuánto pesan en el total?
-2. ¿Cómo se reparten las ventas a lo largo del año?
-3. ¿Cuáles son los 3 productos que menos se venden?
-4. ¿Cuáles son los pedidos más grandes de cada categoría?
-5. ¿Cómo es el cliente más leal y cuánto aporta cada tipo de cliente?
+1. ¿Quiénes son los 5 clientes que más gastaron y qué porcentaje del total representan?
+2. ¿Cuánto se vendió cada mes?
+3. ¿Cuáles son los 3 productos que menos se vendieron?
+4. ¿Cuáles fueron los pedidos más grandes de cada categoría?
+5. ¿Cuánto aportan los clientes que compran seguido comparados con los que compran poco?
 
 ## Los datos
 
@@ -38,18 +38,18 @@ Para que la limpieza tuviera sentido dejé datos sin cargar a propósito, como p
 
 Los datos originales quedan como están. En `analisis.sql` armo una vista, `pedidos_limpios`, con los valores corregidos, y todo el análisis lee de ahí. Lo que hice con cada nulo:
 
-- **Fecha de compra**: la reemplazo con `COALESCE` por la fecha de `fecha_carga`. El sistema registra cada pedido el mismo día de la compra o al siguiente, así que como mucho corro una venta un día.
-- **Precio cobrado**: no usé directo el precio de lista porque es el de diciembre y durante el año los precios subieron todos los meses; eso inflaba las ventas de los primeros meses. Primero tomo el precio promedio que se cobró por ese producto en el mismo mes (con `AVG() OVER`) y solo si no hay otro dato ese mes uso el de lista. De los 17 precios faltantes, 12 salieron del promedio del mes y 5 del precio de lista.
-- **Descuento**: si está en NULL es que no se usó cupón, así que va 0.
-- **Categoría y provincia**: "Sin categoría" y "Sin dato", para que no se pierdan al agrupar.
+- Fecha de compra: la reemplazo con `COALESCE` por la fecha de `fecha_carga`. El sistema registra cada pedido el mismo día de la compra o al siguiente, así que como mucho corro una venta un día.
+- Precio cobrado: no usé directo el precio de lista porque es el de diciembre y durante el año los precios subieron todos los meses; eso inflaba las ventas de los primeros meses. Primero tomo el precio promedio que se cobró por ese producto en el mismo mes (con `AVG() OVER`) y solo si no hay otro dato ese mes uso el de lista. De los 17 precios faltantes, 12 salieron del promedio del mes y 5 del precio de lista.
+- Descuento: si está en NULL es que no se usó cupón, así que va 0.
+- Categoría y provincia: "Sin categoría" y "Sin dato", para que no se pierdan al agrupar.
 
 También revisé los tipos con `information_schema.columns`: fechas en `DATE`/`TIMESTAMP` y montos en `NUMERIC`. Al final de la limpieza hay un control: la vista tiene las mismas 330 filas que la tabla original (o sea que el JOIN con `productos` no duplicó nada) y ya no quedan fechas ni precios nulos.
 
 ## Hallazgos
 
-La facturación total de 2025 fue de **$15.749.485**.
+En total la tienda facturó $15.749.485 en 2025.
 
-**1. Pocos clientes explican más de la mitad de las ventas.** Los 5 que más gastaron suman el 55% de la facturación del año. El primero, de Santa Fe, explica por sí solo el 14,1%. Tres de los cinco hicieron 40 pedidos o más en el año.
+### 1. Top 5 clientes
 
 | Cliente | Provincia | Pedidos | Gasto total | % del total |
 |---|---|---|---|---|
@@ -59,13 +59,31 @@ La facturación total de 2025 fue de **$15.749.485**.
 | Rocío Giménez | Córdoba | 20 | $1.448.950 | 9,2% |
 | Nicolás Ruiz | Buenos Aires | 26 | $1.239.220 | 7,9% |
 
-**2. El año cierra mucho más fuerte de lo que arranca.** Diciembre fue el mejor mes ($2.039.400 y 65 unidades) y febrero el peor ($372.890 y 18 unidades). El segundo semestre facturó $9.105.660 contra $6.643.825 del primero (+37%), pero las unidades crecieron casi lo mismo (273 contra 206, +33%), así que la suba no es solo por los aumentos de precio: se vendió más. Noviembre tuvo la misma cantidad de pedidos que diciembre (41) pero facturó bastante menos, porque fue el mes con más descuentos: 29 de esos 41 pedidos usaron cupón. Los saltos grandes de un mes a otro, como el +366% de marzo, hay que leerlos con cuidado porque vienen de meses con muy pocas ventas (febrero tuvo 13 pedidos).
+Entre los cinco suman el 55% de lo facturado en el año. Santiago Romero, el primero, representa él solo el 14,1%, que es mucho para un cliente: si deja de comprar se nota en el total. Tres de los cinco hicieron 40 pedidos o más.
 
-**3. Los menos vendidos son sobre todo los productos más caros.** El rodillo de entrenamiento ($420.000) no se vendió nunca y el banco de pesas ($185.000) se vendió 2 veces. El tercero es la gorra de silicona, con 6 unidades y $33.100 en todo el año. Sin el `LEFT JOIN` el rodillo no aparecería en la lista, porque no tiene ningún pedido.
+### 2. Ventas por mes
 
-**4. Cada categoría se mueve distinto.** En Running y Fitness los pedidos más grandes son de un solo producto caro (reloj GPS, banco de pesas). En Natación y en la botella térmica, en cambio, son compras de varias unidades de productos baratos. Hay empates en el ranking (por ejemplo dos cascos de ciclismo en el puesto 1) porque se vendieron al mismo precio en el mismo mes; con `RANK()` los dos quedan en el mismo puesto y el siguiente pasa al 3. La botella térmica no tiene categoría cargada y aparece como "Sin categoría".
+Diciembre fue el mejor mes ($2.039.400 y 65 unidades) y febrero el peor ($372.890 y 18 unidades). El segundo semestre facturó $9.105.660 y el primero $6.643.825, un 37% más. Como los precios subieron durante el año miré también las unidades, que pasaron de 206 a 273 (+33%). O sea que además de los aumentos se vendió más cantidad.
 
-**5. El cliente leal compra seguido y aporta casi el 70%.** Separé a los clientes según cuántos pedidos hicieron:
+Noviembre me llamó la atención. Tuvo 41 pedidos, igual que diciembre, pero facturó bastante menos ($1.722.670). Fue el mes con más descuentos: 29 de los 41 pedidos usaron cupón.
+
+La variación de marzo da +366%, pero ese número está inflado porque se compara contra febrero, que tuvo solo 13 pedidos.
+
+### 3. Productos menos vendidos
+
+El rodillo de entrenamiento ($420.000) no se vendió ninguna vez en el año y el banco de pesas ($185.000) se vendió 2 veces. Los dos están entre los productos más caros del catálogo. El tercero es la gorra de silicona, con 6 unidades y $33.100 en todo el año.
+
+El rodillo aparece en la lista por el `LEFT JOIN`. Con un `JOIN` común no saldría, porque no tiene ningún pedido.
+
+### 4. Pedidos más grandes por categoría
+
+En Running los tres pedidos más grandes son relojes GPS y en Fitness los dos primeros son bancos de pesas. En Natación y con la botella térmica pasa lo contrario: los pedidos más grandes son de 2 o 3 unidades de productos más baratos.
+
+En Ciclismo y en Fútbol hay empates (dos pedidos en el puesto 1 y dos en el 3) porque es el mismo producto vendido al mismo precio. `RANK()` les da el mismo puesto y saltea el número siguiente.
+
+La botella térmica figura como "Sin categoría" porque no tiene la categoría cargada.
+
+### 5. Clientes según cuántas veces compraron
 
 | Segmento | Clientes | Pedidos | % de la facturación | Ticket promedio |
 |---|---|---|---|---|
@@ -74,15 +92,16 @@ La facturación total de 2025 fue de **$15.749.485**.
 | Ocasional (1 a 3) | 11 | 19 | 3,3% | $27.566 |
 | Sin compras | 4 | 0 | 0% | - |
 
-9 de los 40 clientes generan el 69,4% de lo que se factura. Además gastan más por pedido que los ocasionales, no solo compran más veces. Hay 4 clientes registrados que nunca compraron.
+Los 9 clientes que hicieron 10 pedidos o más generan el 69,4% de la facturación. Su ticket promedio ($49.927) también es más alto que el de los ocasionales ($27.566). Hay 4 clientes registrados que nunca compraron.
 
 ### Qué haría con esto
 
-- Cuidar a los clientes frecuentes (beneficios, envío gratis, aviso de novedades), porque perder a uno solo del top 5 se siente en el total.
-- Planificar stock y campañas para el último trimestre, que concentra $5.375.175 (34% del año).
-- Revisar los descuentos de noviembre: trajeron pedidos pero bajaron la facturación por pedido.
-- Para el rodillo y el banco de pesas, probar cuotas o dejar de tenerlos en stock. La gorra de silicona se podría ofrecer junto con las antiparras.
-- Cargar la categoría de la botella térmica y corregir la carga para que no falten fechas ni precios.
+- Armar algún beneficio para los clientes frecuentes, porque de ellos depende casi el 70% de lo que se vende.
+- Reforzar el stock para octubre, noviembre y diciembre. Esos tres meses suman $5.375.175, el 34% del año.
+- Revisar los descuentos de noviembre. Hubo más pedidos que en octubre, pero cada uno dejó menos plata.
+- Probar si el rodillo y el banco de pesas se venden mejor en cuotas y, si no, sacarlos del catálogo.
+- Ofrecer la gorra de silicona junto con las antiparras.
+- Cargarle la categoría a la botella térmica y revisar por qué en la carga se pierden fechas y precios.
 
 ## Cómo ejecutarlo
 
